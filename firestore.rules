@@ -1,0 +1,61 @@
+rules_version = '2';
+
+// ============================================================
+// DAILY DOUGH — FIRESTORE SECURITY RULES
+//
+//   public/{doc}                 PUBLIC  — anyone can read, nobody writes from the app
+//   users/{uid}                  PRIVATE — only the owner
+//   users/{uid}/tasks/{taskId}   PRIVATE — only the owner, validated data
+//
+// Deploy: firebase deploy --only firestore:rules
+// ============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function validTask() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+               'title', 'completed', 'date', 'hour', 'minute',
+               'category', 'note', 'updatedAt'
+             ])
+          && d.keys().hasAll(['title', 'completed', 'date', 'category', 'note'])
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+          && d.completed is bool
+          && d.date is timestamp
+          && d.category in ['Personal', 'Study', 'Work', 'Health', 'Home']
+          && d.note is string && d.note.size() <= 1000
+          && (!('hour' in d) || (d.hour is int && d.hour >= 0 && d.hour <= 23))
+          && (!('minute' in d) || (d.minute is int && d.minute >= 0 && d.minute <= 59));
+    }
+
+    // ---------- PUBLIC ----------
+    match /public/{docId} {
+      allow read: if true;
+      allow write: if false; // only Firebase Console / Admin SDK
+    }
+
+    // ---------- PRIVATE ----------
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validTask();
+      }
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
