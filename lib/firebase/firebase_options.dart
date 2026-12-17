@@ -47,23 +47,22 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCwmQ_1YONss-sDuZwrg9MQbuUipOMvpjA',
-    appId: '1:981461821413:web:16c25a407144570d28310c',
-    messagingSenderId: '981461821413',
-    projectId: 'daily-dough-3e686',
-    authDomain: 'daily-dough-3e686.firebaseapp.com',
-    storageBucket: 'daily-dough-3e686.firebasestorage.app',
-    measurementId: 'G-764EKKN0JK',
+    apiKey: 'AIzaSyB4kSwzQReDD4r9UmqztKzk9DErT-Q7rsE',
+    appId: '1:291078189481:web:09da654f6e8b5d924b54b8',
+    messagingSenderId: '291078189481',
+    projectId: 'daily-dough-6fc4c',
+    authDomain: 'daily-dough-6fc4c.firebaseapp.com',
+    storageBucket: 'daily-dough-6fc4c.firebasestorage.app',
+    measurementId: 'G-8W1D1LQSNN',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCaZSbzhcyQ-U7eYOORAi_IOACjElJxWvA',
-    appId: '1:981461821413:android:33aebd5efe09e0c228310c',
-    messagingSenderId: '981461821413',
-    projectId: 'daily-dough-3e686',
-    storageBucket: 'daily-dough-3e686.firebasestorage.app',
+    apiKey: 'AIzaSyB6d8yoIqWoyxUCYfgqadMGnoqphfFiUqM',
+    appId: '1:291078189481:android:0795ef66f3404e634b54b8',
+    messagingSenderId: '291078189481',
+    projectId: 'daily-dough-6fc4c',
+    storageBucket: 'daily-dough-6fc4c.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyA54kDKhT8mY3ctfq4UpVSnnDgyQCJUmqk',
     appId: '1:981461821413:ios:3148b38edc1e1d8b28310c',

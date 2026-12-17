@@ -1,0 +1,13 @@
+{
+  "name": "daily-dough-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Demo data for Daily Dough",
+  "scripts": {
+    "seed": "node seed_demo.js",
+    "clean": "node seed_demo.js --clean"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}
