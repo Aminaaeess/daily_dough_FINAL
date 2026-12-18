@@ -1,0 +1,11 @@
+# Add to the `dependencies:` section of pubspec.yaml
+# (or run: flutter pub add firebase_core firebase_auth cloud_firestore shared_preferences)
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  shared_preferences: ^2.3.0
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.0
+  cloud_firestore: ^5.4.0

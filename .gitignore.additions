@@ -1,0 +1,18 @@
+# ---- Daily Dough: secrets & local Firebase config ----
+# Add these lines to your project's .gitignore
+
+# Public client keys (kept out of Git anyway)
+env.json
+env.*.json
+!env.example.json
+
+# Native Firebase config files (not needed — we init from Dart)
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+lib/firebase_options.dart
+
+# PRIVATE keys — must NEVER be committed or bundled in the app
+*service-account*.json
+*-firebase-adminsdk-*.json
+.env
+.env.*

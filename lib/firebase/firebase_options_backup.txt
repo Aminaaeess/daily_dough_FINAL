@@ -1,0 +1,95 @@
+// ============================================================
+// FIREBASE OPTIONS (PUBLIC CLIENT CONFIG)
+// ============================================================
+//
+// These values are NOT hardcoded. They are injected at build time:
+//
+//   flutter run --dart-define-from-file=env.json
+//
+// env.json is listed in .gitignore, so it never reaches Git.
+// Use env.example.json as a template.
+//
+// NOTE: Firebase client keys are "public" by design — they end up
+// inside the app binary. Real protection comes from Firestore
+// Security Rules (firestore.rules) + API key restrictions + App Check.
+// PRIVATE keys (service account / Admin SDK JSON) must NEVER be in
+// this app. They belong only on a server or in Cloud Functions.
+// ============================================================
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+
+class Env {
+  static const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  static const messagingSenderId =
+      String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
+  static const storageBucket =
+      String.fromEnvironment('FIREBASE_STORAGE_BUCKET');
+
+  static const androidApiKey =
+      String.fromEnvironment('FIREBASE_ANDROID_API_KEY');
+  static const androidAppId = String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+
+  static const iosApiKey = String.fromEnvironment('FIREBASE_IOS_API_KEY');
+  static const iosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
+  static const iosBundleId = String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID');
+}
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform {
+    if (kIsWeb) {
+      throw UnsupportedError('Daily Dough does not support web yet.');
+    }
+
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        _require({
+          'FIREBASE_PROJECT_ID': Env.projectId,
+          'FIREBASE_MESSAGING_SENDER_ID': Env.messagingSenderId,
+          'FIREBASE_ANDROID_API_KEY': Env.androidApiKey,
+          'FIREBASE_ANDROID_APP_ID': Env.androidAppId,
+        });
+        return const FirebaseOptions(
+          apiKey: Env.androidApiKey,
+          appId: Env.androidAppId,
+          messagingSenderId: Env.messagingSenderId,
+          projectId: Env.projectId,
+          storageBucket: Env.storageBucket,
+        );
+
+      case TargetPlatform.iOS:
+        _require({
+          'FIREBASE_PROJECT_ID': Env.projectId,
+          'FIREBASE_MESSAGING_SENDER_ID': Env.messagingSenderId,
+          'FIREBASE_IOS_API_KEY': Env.iosApiKey,
+          'FIREBASE_IOS_APP_ID': Env.iosAppId,
+          'FIREBASE_IOS_BUNDLE_ID': Env.iosBundleId,
+        });
+        return const FirebaseOptions(
+          apiKey: Env.iosApiKey,
+          appId: Env.iosAppId,
+          messagingSenderId: Env.messagingSenderId,
+          projectId: Env.projectId,
+          storageBucket: Env.storageBucket,
+          iosBundleId: Env.iosBundleId,
+        );
+
+      default:
+        throw UnsupportedError(
+          'Daily Dough supports only iOS and Android.',
+        );
+    }
+  }
+
+  static void _require(Map<String, String> values) {
+    final missing =
+        values.entries.where((e) => e.value.isEmpty).map((e) => e.key);
+
+    if (missing.isNotEmpty) {
+      throw StateError(
+        'Missing Firebase config: ${missing.join(', ')}.\n'
+        'Run with: flutter run --dart-define-from-file=env.json',
+      );
+    }
+  }
+}

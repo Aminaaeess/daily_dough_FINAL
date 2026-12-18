@@ -1,0 +1,210 @@
+rules_version = '2';
+
+// ============================================================
+// DAILY DOUGH (fitness) — FIRESTORE SECURITY RULES
+//
+//   public/{doc}                         anyone reads, Console writes
+//   workouts/{id}                        anyone reads, Console writes
+//   challenges/{id}                      anyone reads, Console writes
+//   challenges/{id}/members/{uid}        signed-in read (for counts), owner writes own
+//   posts/{id}                           signed-in read, author creates/deletes, anyone toggles own like
+//   posts/{id}/comments/{cid}            signed-in read, author creates/deletes
+//   photos/{id}                          signed-in read, owner creates/deletes (≤650 KB JPEG)
+//   users/{uid}                          owner only (name, goals, favorites, following)
+//   users/{uid}/sessions|days|challenges owner only, validated (days: waterMl)
+//   users/{uid}/tasks                    (old task data, kept)
+//
+// Deploy: firebase deploy --only firestore:rules
+// ============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function shortString(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+
+    // ---------- PUBLIC CONTENT ----------
+    match /public/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /workouts/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /challenges/{id} {
+      allow read: if true;
+      allow write: if false;
+
+      match /members/{uid} {
+        allow read: if signedIn();
+        allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(['joinedAt'])
+                      && request.resource.data.joinedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // ---------- PHOTOS (small JPEG as base64; no Cloud Storage needed) ----------
+    match /photos/{photoId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'data', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000
+        && request.resource.data.createdAt == request.time;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- COMMUNITY ----------
+    match /posts/{postId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt', 'likes', 'streak', 'imageUrl', 'card', 'photoId', 'authorPhoto'])
+        && (!('photoId' in request.resource.data) || shortString(request.resource.data.photoId, 40))
+        && (!('authorPhoto' in request.resource.data) || shortString(request.resource.data.authorPhoto, 40))
+        && (!('imageUrl' in request.resource.data)
+            || (request.resource.data.imageUrl is string
+                && request.resource.data.imageUrl.size() <= 500
+                && request.resource.data.imageUrl.matches('https://.*')))
+        && (!('card' in request.resource.data)
+            || (request.resource.data.card is map
+                && request.resource.data.card.keys().hasOnly(['minutes', 'kcal', 'streak'])
+                && request.resource.data.card.minutes is int
+                && request.resource.data.card.kcal is int
+                && request.resource.data.card.streak is int))
+        && request.resource.data.uid == request.auth.uid
+        && shortString(request.resource.data.author, 60)
+        && shortString(request.resource.data.text, 500)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.likes == []
+        && request.resource.data.streak is int
+        && request.resource.data.streak >= 0;
+
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+
+      // Only the likes list may change, and only by adding/removing yourself.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && request.resource.data.likes is list
+        && (
+          (request.resource.data.likes.size() == resource.data.likes.size() + 1
+            && request.resource.data.likes.hasAll(resource.data.likes)
+            && request.auth.uid in request.resource.data.likes
+            && !(request.auth.uid in resource.data.likes))
+          ||
+          (request.resource.data.likes.size() == resource.data.likes.size() - 1
+            && resource.data.likes.hasAll(request.resource.data.likes)
+            && request.auth.uid in resource.data.likes
+            && !(request.auth.uid in request.resource.data.likes))
+        );
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && shortString(request.resource.data.author, 60)
+          && shortString(request.resource.data.text, 300)
+          && request.resource.data.createdAt == request.time;
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      }
+    }
+
+    // ---------- WEEKLY LEADERBOARD (only name + this week's minutes) ----------
+    match /leaderboard/{uid} {
+      allow read: if signedIn();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['name', 'minutes', 'week', 'updatedAt'])
+        && shortString(request.resource.data.name, 60)
+        && request.resource.data.minutes is int
+        && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 10080
+        && request.resource.data.week is string
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // ---------- PRIVATE ----------
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /sessions/{sessionId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['workoutId', 'title', 'category', 'minutes', 'kcal', 'date', 'demo'])
+          && shortString(request.resource.data.workoutId, 100)
+          && shortString(request.resource.data.title, 200)
+          && request.resource.data.category is string
+          && request.resource.data.minutes is int
+          && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 600
+          && request.resource.data.kcal is int
+          && request.resource.data.kcal >= 0 && request.resource.data.kcal <= 10000
+          && (request.resource.data.date == request.time
+              || (request.resource.data.date is timestamp
+                  && request.resource.data.date < request.time
+                  && request.resource.data.date > request.time - duration.value(40, 'd')))
+          && (!('demo' in request.resource.data) || request.resource.data.demo == true);
+      }
+
+      match /days/{dayId} {
+        allow read: if isOwner(userId);
+        allow write: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['water', 'waterMl'])
+          && (!('water' in request.resource.data) || request.resource.data.water is int)
+          && (!('waterMl' in request.resource.data)
+              || (request.resource.data.waterMl is int
+                  && request.resource.data.waterMl >= 0
+                  && request.resource.data.waterMl <= 10000));
+      }
+
+      match /challenges/{challengeId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['title', 'joinedAt'])
+          && request.resource.data.title is string;
+      }
+
+      match /weights/{dayId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['kg', 'date'])
+          && request.resource.data.kg is number
+          && request.resource.data.kg > 20 && request.resource.data.kg < 400
+          && request.resource.data.date is timestamp;
+      }
+
+      match /myWorkouts/{workoutId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['title', 'category', 'refs', 'createdAt'])
+          && shortString(request.resource.data.title, 60)
+          && request.resource.data.category in ['Сунгалт', 'Хүч', 'Кардио', 'Иога']
+          && request.resource.data.refs is list
+          && request.resource.data.refs.size() > 0
+          && request.resource.data.refs.size() <= 40;
+      }
+
+      // Old task data (from the task-app version) stays readable/deletable.
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(userId);
+      }
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
